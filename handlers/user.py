@@ -29,13 +29,13 @@ async def _all_force_join_kb():
 async def _show_force_join(message: Message, missing: list):
     try:
         await message.answer(
-            "🔐 চালিয়ে যেতে প্রথমে নিচের চ্যানেলগুলোতে জয়েন করুন, তারপর ✅ Verify Join চাপুন।",
+            "আমাদের BOT এর প্রিমিয়াম এক্সেস নেওয়ার জন্য নিচে থাকার চ্যানেলে জয়েন করতে হবে !",
             reply_markup=await _all_force_join_kb(),
         )
     except Exception:
         # Join বাটন বানাতে সমস্যা হলেও Verify বাটনটা থাকুক, যাতে ব্যবহারকারী আটকে না যায়
         await message.answer(
-            "🔐 চালিয়ে যেতে প্রথমে নিচের চ্যানেলগুলোতে জয়েন করুন, তারপর ✅ Verify Join চাপুন।",
+            "আমাদের BOT এর প্রিমিয়াম এক্সেস নেওয়ার জন্য নিচে থাকার চ্যানেলে জয়েন করতে হবে !",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[
                 [InlineKeyboardButton(text="✅ Verify Join / যাচাই করুন", callback_data="verify_join")]
             ]),
