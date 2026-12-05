@@ -106,10 +106,10 @@ async def admin_callbacks(call: CallbackQuery, state: FSMContext):
         if not chs:
             await call.message.edit_text("📋 কোনো Force Join চ্যানেল নেই।", reply_markup=back_kb())
         else:
-            lines = [f"{'✅' if c[5] else '❌'} {c[2] or c[1]} — `{c[1]}`\n    {c[4] or ''}"
+            lines = [f"{'✅' if c[5] else '❌'} {c[2] or c[1]} — {c[1]}\n    {c[4] or ''}"
                      for c in chs]
             await call.message.edit_text("📋 Force Join চ্যানেল:\n\n" + "\n\n".join(lines),
-                                         reply_markup=back_kb(), parse_mode="Markdown")
+                                         reply_markup=back_kb())
     elif action == "del_channel":
         chs = await DB.list_channels()
         if not chs:
@@ -199,14 +199,13 @@ async def admin_callbacks(call: CallbackQuery, state: FSMContext):
             rows = []
             lines = []
             for uid, uname, fname, banned in users:
-                lines.append(f"{'🚫' if banned else '👤'} {fname or ''} (@{uname or '—'}) — `{uid}`")
+                lines.append(f"{'🚫' if banned else '👤'} {fname or ''} (@{uname or '—'}) — {uid}")
                 rows.append([InlineKeyboardButton(
                     text=f"{'✅ Unban' if banned else '🚫 Ban'} {fname or uid}",
                     callback_data=f"adm:ban:{uid}:{'0' if banned else '1'}")])
             rows.append([InlineKeyboardButton(text="🔙 Admin Panel", callback_data="adm:back")])
             await call.message.edit_text("👥 ব্যবহারকারী (সর্বশেষ ৫০ জন):\n\n" + "\n".join(lines),
-                                         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
-                                         parse_mode="Markdown")
+                                         reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     elif action == "backup":
         path = CONFIG.db_path
         if os.path.exists(path):
@@ -294,6 +293,12 @@ async def add_channel_link(message: Message, state: FSMContext):
     link = message.text.strip()
     if link.lower() == "skip":
         link = ""
+    elif not (link.startswith("http://") or link.startswith("https://")):
+        # ভুল লিংক (যেমন শুধু ID) ডাটাবেজে গেলে force-join বাটন ভেঙে যায় —
+        # তখন সাধারণ ব্যবহারকারী welcome পেলেও আর কিছু পায় না। তাই এখানেই আটকাও।
+        await message.answer(
+            "⚠️ লিংকটি সঠিক নয় — https://t.me/... আকারের Invite Link পাঠান, অথবা `skip` লিখুন।")
+        return
     try:
         chat_id = int(raw)
         username = ""
