@@ -19,19 +19,22 @@ router = Router()
 # Verify-এর আগে আসা deep link এখানে রাখা হয় (user_id -> "file_12")
 PENDING_DEEP_LINK: dict[int, str] = {}
 
-async def _all_force_join_kb():
+async def _all_force_join_kb(missing=None):
     """Force Join-এর বাটনে সবসময় সব চালু চ্যানেল দেখাও — শুধু না-জয়েন
     করাগুলো নয়। গেট (দেখাবে কি না) ঠিক করে missing লিস্ট, কিন্তু বাটনে
-    দুটো চ্যানেলই থাকবে, যাতে ইউজার মেইন চ্যানেলটাও দেখতে পায়।"""
+    দুটো চ্যানেলই থাকবে, যাতে ইউজার মেইন চ্যানেলটাও দেখতে পায়।
+    missing-এ থাকা (এখনো জয়েন না-করা) চ্যানেলের বাটনে ❌, জয়েন করাটায় ✅।"""
     channels = await DB.list_channels(only_enabled=True)
-    return force_join_kb(channels)
+    missing_ids = {ch[1] for ch in (missing or [])}
+    return force_join_kb(channels, missing_ids)
 
 
 async def _show_force_join(message: Message, missing: list):
     try:
         await message.answer(
-            "আমাদের BOT এর প্রিমিয়াম এক্সেস নেওয়ার জন্য নিচে থাকার চ্যানেলে জয়েন করতে হবে !",
-            reply_markup=await _all_force_join_kb(),
+            "আমাদের BOT এর প্রিমিয়াম এক্সেস নেওয়ার জন্য নিচে থাকার চ্যানেলে জয়েন করতে হবে !\n"
+            "❌ = এখনো জয়েন করেননি • ✅ = জয়েন করা হয়েছে",
+            reply_markup=await _all_force_join_kb(missing),
         )
     except Exception:
         # Join বাটন বানাতে সমস্যা হলেও Verify বাটনটা থাকুক, যাতে ব্যবহারকারী আটকে না যায়
@@ -114,10 +117,12 @@ async def cmd_start(message: Message):
         return
     # /start-এ সবসময় Force Join দেখাও — ইউজার জয়েন করা থাকলেও। জয়েন
     # করা থাকলে Verify চাপলেই মেনু খুলে যাবে (verify_join দেখো)।
+    # missing আসলেই মেপে পাঠাই, যাতে ❌/✅ চিহ্ন সঠিক দেখায়।
     if await DB.get_setting("force_join", "1") == "1":
         channels = await DB.list_channels(only_enabled=True)
         if channels:
-            await _show_force_join(message, [])
+            missing = await not_joined_channels(message.bot, user.id)
+            await _show_force_join(message, missing)
             return
     await message.answer("🏠 Main Menu:", reply_markup=main_menu_kb(user))
 
@@ -131,7 +136,7 @@ async def verify_join(call: CallbackQuery):
         await call.answer("❌ এখনো সব চ্যানেলে জয়েন হয়নি!", show_alert=True)
         await call.message.edit_text(
             "🔐 এখনো কিছু চ্যানেলে জয়েন বাকি আছে। জয়েন করে আবার Verify করুন।",
-            reply_markup=await _all_force_join_kb())
+            reply_markup=await _all_force_join_kb(missing))
         return
     await call.answer("✅ জয়েন সম্পন্ন!")
     # জয়েনের আগে কোনো deep link থাকলে এখন সেটি পাঠাও
@@ -218,7 +223,7 @@ async def get_file_cb(call: CallbackQuery):
     if missing:
         await call.answer("প্রথমে চ্যানেলে জয়েন করুন!", show_alert=True)
         await call.message.answer("🔐 প্রথমে চ্যানেলে জয়েন করুন:",
-                                  reply_markup=await _all_force_join_kb())
+                                  reply_markup=await _all_force_join_kb(missing))
         return
     f = await DB.get_file(fid)
     if not f:
