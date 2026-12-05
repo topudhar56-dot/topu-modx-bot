@@ -1,0 +1,36 @@
+# Render Blueprint — @TOPU_MODX_BOT (Telegram File Sharing Bot)
+# Dashboard থেকে "New > Blueprint" দিয়ে এই repo connect করলেই
+# Background Worker তৈরি হয়ে যাবে। BOT_TOKEN dashboard-এ বসাতে হবে
+# (sync: false — Git-এ টোকেন যাবে না)।
+services:
+  - type: worker
+    name: topu-modx-bot
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    plan: starter
+    disk:
+      name: botdata
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        value: "8459696648"
+      - key: OWNER_ID
+        value: "8459696648"
+      - key: OWNER_USERNAME
+        value: TOPU_MODX
+      - key: FREE_CHANNEL_LINK
+        value: https://t.me/+yhaM9PDQgPliZWE1
+      - key: DEFAULT_CHANNEL_ID
+        value: "-1003484074696"
+      - key: DEFAULT_CHANNEL_TITLE
+        value: Main Channel
+      - key: DEFAULT_CHANNEL_LINK
+        value: https://t.me/+lIcyOIqjZtBhZmE9
+      - key: DB_PATH
+        value: /data/bot.db
+      - key: PYTHON_VERSION
+        value: "3.12.0"

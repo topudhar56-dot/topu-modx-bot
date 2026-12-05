@@ -1,0 +1,7 @@
+.env
+bot.db
+bot.db-journal
+bot.log
+__pycache__/
+venv/
+*.pyc

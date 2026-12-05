@@ -1,0 +1,21 @@
+[Unit]
+Description=TOPU_MODX Telegram File Sharing Bot (Aiogram) - @TOPU_MODX_BOT
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/hatch/workspace/telegram-file-sharing-bot
+EnvironmentFile=/etc/environment
+ExecStart=/home/hatch/workspace/telegram-file-sharing-bot/venv/bin/python /home/hatch/workspace/telegram-file-sharing-bot/main.py
+Restart=always
+RestartSec=10
+StartLimitIntervalSec=0
+TimeoutStopSec=15
+KillMode=control-group
+StandardOutput=append:/home/hatch/workspace/telegram-file-sharing-bot/bot.log
+StandardError=append:/home/hatch/workspace/telegram-file-sharing-bot/bot.log
+
+[Install]
+WantedBy=default.target
