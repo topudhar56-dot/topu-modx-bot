@@ -28,6 +28,12 @@ class Config:
     default_channel_link: str = os.getenv(
         "DEFAULT_CHANNEL_LINK", "https://t.me/+yhaM9PDQgPliZWE1"
     )
+    # Force Join-এর ২য় (ব্যাকআপ) চ্যানেল — ডিফল্ট চ্যানেলের মতোই seed হবে
+    backup_channel_id: int = int(os.getenv("BACKUP_CHANNEL_ID", "-1005688501961") or -1005688501961)
+    backup_channel_title: str = os.getenv("BACKUP_CHANNEL_TITLE", "#1™ BACKUP CHANNEL")
+    backup_channel_link: str = os.getenv(
+        "BACKUP_CHANNEL_LINK", "https://t.me/TOPU_MODXXX"
+    )
     admin_ids: set = field(default_factory=lambda: {
         int(x) for x in os.getenv("ADMIN_IDS", "8459696648").split(",") if x.strip().isdigit()
     })
