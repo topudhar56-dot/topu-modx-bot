@@ -26,7 +26,7 @@ class Config:
     default_channel_id: int = int(os.getenv("DEFAULT_CHANNEL_ID", "-1003484074696") or -1003484074696)
     default_channel_title: str = os.getenv("DEFAULT_CHANNEL_TITLE", "Main Channel")
     default_channel_link: str = os.getenv(
-        "DEFAULT_CHANNEL_LINK", "https://t.me/+lIcyOIqjZtBhZmE9"
+        "DEFAULT_CHANNEL_LINK", "https://t.me/+yhaM9PDQgPliZWE1"
     )
     admin_ids: set = field(default_factory=lambda: {
         int(x) for x in os.getenv("ADMIN_IDS", "8459696648").split(",") if x.strip().isdigit()
