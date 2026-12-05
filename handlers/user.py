@@ -1,7 +1,7 @@
 """ব্যবহারকারীর হ্যান্ডলার: /start, Force Join, Main Menu, Deep Link, Panel।"""
 import time
 from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.filters import CommandStart, Command, StateFilter
 from config import CONFIG
 from database import DB
@@ -18,21 +18,20 @@ router = Router()
 # Verify-এর আগে আসা deep link এখানে রাখা হয় (user_id -> "file_12")
 PENDING_DEEP_LINK: dict[int, str] = {}
 
-def welcome_text(name: str) -> str:
-    return (
-        f"👋 স্বাগতম {name}!\n\n"
-        "আপনি আমাদের প্রিমিয়াম বোর্ডের অ্যাক্সেস পেয়েছেন\n\n"
-        "এখানে সব ফ্রী ফায়ার প্রিমিয়াম প্যানেল আছে\n\n"
-        "বোর্ড বিষয়ে কোন কিছু না বুঝলে এডমিনকে মেসেজ করুন\n\n"
-        "শুরু করতে নিচের বাটনগুলো ব্যবহার করুন।"
-    )
-
-
 async def _show_force_join(message: Message, missing: list):
-    await message.answer(
-        "🔐 চালিয়ে যেতে প্রথমে নিচের চ্যানেলগুলোতে জয়েন করুন, তারপর ✅ Verify Join চাপুন।",
-        reply_markup=force_join_kb(missing),
-    )
+    try:
+        await message.answer(
+            "🔐 চালিয়ে যেতে প্রথমে নিচের চ্যানেলগুলোতে জয়েন করুন, তারপর ✅ Verify Join চাপুন।",
+            reply_markup=force_join_kb(missing),
+        )
+    except Exception:
+        # Join বাটন বানাতে সমস্যা হলেও Verify বাটনটা থাকুক, যাতে ব্যবহারকারী আটকে না যায়
+        await message.answer(
+            "🔐 চালিয়ে যেতে প্রথমে নিচের চ্যানেলগুলোতে জয়েন করুন, তারপর ✅ Verify Join চাপুন।",
+            reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+                [InlineKeyboardButton(text="✅ Verify Join / যাচাই করুন", callback_data="verify_join")]
+            ]),
+        )
 
 
 async def _handle_deep_link(message: Message, arg: str):
@@ -106,10 +105,10 @@ async def cmd_start(message: Message):
         return
     missing = await not_joined_channels(message.bot, user.id)
     if missing:
-        await message.answer(welcome_text(user.full_name))
+        # Welcome জয়েনের পরে আসবে — /start-এ আগে শুধু Force Join দেখাও
         await _show_force_join(message, missing)
         return
-    await message.answer(welcome_text(user.full_name), reply_markup=main_menu_kb(user))
+    await message.answer("🏠 Main Menu:", reply_markup=main_menu_kb(user))
 
 
 @router.callback_query(F.data == "verify_join")
@@ -126,6 +125,12 @@ async def verify_join(call: CallbackQuery):
     await call.answer("✅ জয়েন সম্পন্ন!")
     # জয়েনের আগে কোনো deep link থাকলে এখন সেটি পাঠাও
     pending = PENDING_DEEP_LINK.pop(user.id, None)
+    # জয়েন হয়ে গেলে Force Join-এর মেসেজটি মুছে দাও — নিচে শুধু মেনু থাকবে
+    try:
+        await call.message.delete()
+    except Exception:
+        pass
+    # Welcome মেসেজ পুরো মুছে দেওয়া হয়েছে — শুধু মেনু আসবে
     await call.message.answer("✅ জয়েন সম্পন্ন! নিচ থেকে একটি অপশন বেছে নিন:",
                               reply_markup=main_menu_kb(user))
     if pending:
