@@ -2,7 +2,7 @@
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 from config import CONFIG
 
-BTN_PANEL = "Pᴀɴᴇʟ"
+BTN_PANEL = "#𝟷 Pᴀɴᴇʟ M𝙾𝙳𝚇"
 BTN_FREE = "Fʀᴇᴇ Pᴀɴᴇʟ"
 BTN_OWNER = "Oᴡɴᴇʀ Iᴅ"
 BTN_ADMIN = "🛡️ ADMIN PANEL"
