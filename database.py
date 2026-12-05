@@ -106,6 +106,16 @@ class Database:
                 (CONFIG.default_channel_id, CONFIG.default_channel_title,
                  CONFIG.default_channel_link, int(time.time())),
             )
+            # ২য় (ব্যাকআপ) Force Join চ্যানেল seed — না থাকলে যোগ হবে।
+            # Railway-এ ডাটাবেস মুছে গেলেও দুটো চ্যানেলই নিজে থেকে ফিরে আসবে,
+            # অ্যাডমিন প্যানেল থেকে হাতে বসাতে হবে না।
+            if CONFIG.backup_channel_id:
+                await db.execute(
+                    "INSERT OR IGNORE INTO force_join_channels(chat_id, title, invite_link, added_at)"
+                    " VALUES(?, ?, ?, ?)",
+                    (CONFIG.backup_channel_id, CONFIG.backup_channel_title,
+                     CONFIG.backup_channel_link, int(time.time())),
+                )
             await db.execute(
                 "INSERT OR IGNORE INTO admins(user_id, username, added_at) VALUES(?, ?, ?)",
                 (CONFIG.owner_id, CONFIG.owner_username, int(time.time())),
