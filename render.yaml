@@ -29,7 +29,7 @@ services:
       - key: DEFAULT_CHANNEL_TITLE
         value: Main Channel
       - key: DEFAULT_CHANNEL_LINK
-        value: https://t.me/+lIcyOIqjZtBhZmE9
+        value: https://t.me/+yhaM9PDQgPliZWE1
       - key: DB_PATH
         value: /data/bot.db
       - key: PYTHON_VERSION
