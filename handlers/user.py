@@ -112,11 +112,13 @@ async def cmd_start(message: Message):
     if deep.startswith(("file_", "collection_")):
         await _handle_deep_link(message, deep)
         return
-    missing = await not_joined_channels(message.bot, user.id)
-    if missing:
-        # Welcome জয়েনের পরে আসবে — /start-এ আগে শুধু Force Join দেখাও
-        await _show_force_join(message, missing)
-        return
+    # /start-এ সবসময় Force Join দেখাও — ইউজার জয়েন করা থাকলেও। জয়েন
+    # করা থাকলে Verify চাপলেই মেনু খুলে যাবে (verify_join দেখো)।
+    if await DB.get_setting("force_join", "1") == "1":
+        channels = await DB.list_channels(only_enabled=True)
+        if channels:
+            await _show_force_join(message, [])
+            return
     await message.answer("🏠 Main Menu:", reply_markup=main_menu_kb(user))
 
 
