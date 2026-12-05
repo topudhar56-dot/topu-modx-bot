@@ -25,13 +25,13 @@ async def main():
     assert await db.get_setting("auto_delete") == "1", "Auto Delete ডিফল্ট ON হতে হবে"
     assert await db.get_setting("auto_delete_minutes") == "30"
 
-    # 2. Force Join চ্যানেল seed + add/remove
+    # 2. Force Join চ্যানেল seed + add/remove (মেইন + ব্যাকআপ — দুটোই seed হয়)
     chs = await db.list_channels()
-    assert len(chs) == 1 and chs[0][1] == -1003484074696
+    assert len(chs) == 2 and chs[0][1] == -1003484074696 and chs[1][1] == -1005688501961
     assert await db.add_channel(-100111222333, "Test", "", "https://t.me/test") is True
     assert await db.add_channel(-100111222333, "Test", "", "") is False  # ডুপ্লিকেট নয়
     await db.set_channel_enabled(chs[0][0], False)
-    assert len(await db.list_channels(only_enabled=True)) == 1
+    assert len(await db.list_channels(only_enabled=True)) == 2
 
     # 3. ফাইল: ডুপ্লিকেট file_unique_id আটকায়
     fid1, existed1 = await db.add_file(
