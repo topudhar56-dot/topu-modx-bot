@@ -1,4 +1,5 @@
 """ব্যবহারকারীর হ্যান্ডলার: /start, Force Join, Main Menu, Deep Link, Panel।"""
+import html
 import time
 from aiogram import Router, F
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
@@ -139,8 +140,12 @@ async def verify_join(call: CallbackQuery):
     except Exception:
         pass
     # Welcome মেসেজ পুরো মুছে দেওয়া হয়েছে — শুধু মেনু আসবে
-    await call.message.answer("✅ জয়েন সম্পন্ন! নিচ থেকে একটি অপশন বেছে নিন:",
-                              reply_markup=main_menu_kb(user))
+    name = html.escape(user.full_name or user.first_name or "ইউজার")
+    await call.message.answer(
+        f"<b>🕶️ অভিনন্দন {name} ! 🕶️\n\n"
+        f"আপনি আমাদের প্রিমিয়াম ইউজার!\n\n"
+        f"নিচে থেকে আপনার পছন্দের অপশনটি বেছে নিন ✅</b>",
+        reply_markup=main_menu_kb(user), parse_mode="HTML")
     if pending:
         await _deliver_deep_link(call.message, pending)
 
