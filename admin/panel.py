@@ -81,6 +81,23 @@ async def _submenu(call: CallbackQuery, menu: str):
     await call.message.edit_text(titles[menu], reply_markup=kbs[menu])
 
 
+async def _panel_files_list(call: CallbackQuery):
+    """⭐ প্রিমিয়াম প্যানেলের ফাইল তালিকা — ট্যাপ করলে ⭐/○ বদলাবে।"""
+    files = await DB.list_files()
+    if not files:
+        await call.message.edit_text("📁 কোনো ফাইল নেই।", reply_markup=back_kb())
+        return
+    rows = [[InlineKeyboardButton(
+        text=f"{'⭐' if f.get('in_panel') else '○'} {f.get('file_name') or f.get('caption') or 'File'}",
+        callback_data=f"adm:panelfile:{f['id']}")] for f in files]
+    rows.append([InlineKeyboardButton(text="🔙 Admin Panel", callback_data="adm:back")])
+    await call.message.edit_text(
+        "⭐ প্রিমিয়াম প্যানেলের ফাইল\n\n"
+        "⭐ আছে — #1 PANEL-এ দেখাবে। ○ আছে — শুধু লিংকেই পাওয়া যাবে।\n"
+        "বদলাতে ফাইলে ট্যাপ করুন:",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+
+
 async def _back_to_menu(call: CallbackQuery, state: FSMContext):
     """টগল/ডিলিটের পর আগের ফোল্ডারে ফেরত যাও, না থাকলে Top Panel।"""
     menu = (await state.get_data()).get("panel_menu")
@@ -162,12 +179,22 @@ async def admin_callbacks(call: CallbackQuery, state: FSMContext):
         rows.append([InlineKeyboardButton(text="🔙 Admin Panel", callback_data="adm:back")])
         await call.message.edit_text("➖ কোন চ্যানেলটি বাদ দেবেন?",
                                      reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    elif action == "panel_files":
+        await _panel_files_list(call)
+    elif action.startswith("panelfile:"):
+        fid = int(action.split(":")[1])
+        f = await DB.get_file(fid)
+        if f:
+            await DB.set_file_in_panel(fid, not f.get("in_panel"))
+            await call.answer("⭐ প্যানেলে যোগ করা হয়েছে।" if not f.get("in_panel")
+                              else "○ প্যানেল থেকে সরানো হয়েছে।")
+        await _panel_files_list(call)
     elif action == "list_files":
         files = await DB.list_files()
         if not files:
             await call.message.edit_text("📁 কোনো ফাইল নেই।", reply_markup=back_kb())
         else:
-            lines = [f"{f['id']}. {f.get('file_name') or 'File'} ({f['file_type']})"
+            lines = [f"{'⭐ ' if f.get('in_panel') else ''}{f['id']}. {f.get('file_name') or 'File'} ({f['file_type']})"
                      f" — ⬇️ {f['download_count']}\n🔗 {refer_link(bot_username, 'file', f['id'])}"
                      for f in files]
             await call.message.edit_text("📁 আপলোড করা ফাইল:\n\n" + "\n\n".join(lines),
