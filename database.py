@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS files (
     created_at INTEGER NOT NULL,
     expires_at INTEGER,
     is_active INTEGER NOT NULL DEFAULT 1,
+    in_panel INTEGER NOT NULL DEFAULT 0,
     download_count INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS collections (
@@ -95,6 +96,13 @@ class Database:
     async def init(self):
         async with aiosqlite.connect(self.path) as db:
             await db.executescript(SCHEMA)
+            # পুরনো ডাটাবেসে files.in_panel কলাম যোগ (মাইগ্রেশন) — লিংকের
+            # ফাইল আর প্রিমিয়াম প্যানেলের ফাইল আলাদা করার জন্য।
+            cur = await db.execute("PRAGMA table_info(files)")
+            cols = {r[1] for r in await cur.fetchall()}
+            if "in_panel" not in cols:
+                await db.execute(
+                    "ALTER TABLE files ADD COLUMN in_panel INTEGER NOT NULL DEFAULT 0")
             for k, v in DEFAULT_SETTINGS.items():
                 await db.execute(
                     "INSERT OR IGNORE INTO settings(key, value) VALUES(?, ?)", (k, v)
@@ -261,6 +269,22 @@ class Database:
             cur = await db.execute(
                 "SELECT * FROM files WHERE is_active=1 ORDER BY id DESC LIMIT ?", (limit,))
             return [dict(r) for r in await cur.fetchall()]
+
+    async def list_panel_files(self, limit: int = 100):
+        """শুধু প্রিমিয়াম প্যানেলে (⭐) থাকা ফাইল — #1 PANEL বাটনে এগুলোই দেখাবে।
+        লিংকের জন্য আপলোড করা ফাইল (in_panel=0) এখানে আসবে না।"""
+        async with aiosqlite.connect(self.path) as db:
+            db.row_factory = aiosqlite.Row
+            cur = await db.execute(
+                "SELECT * FROM files WHERE is_active=1 AND in_panel=1"
+                " ORDER BY id DESC LIMIT ?", (limit,))
+            return [dict(r) for r in await cur.fetchall()]
+
+    async def set_file_in_panel(self, file_id: int, in_panel: bool):
+        async with aiosqlite.connect(self.path) as db:
+            await db.execute("UPDATE files SET in_panel=? WHERE id=?",
+                             (1 if in_panel else 0, file_id))
+            await db.commit()
 
     async def delete_file(self, file_id: int):
         async with aiosqlite.connect(self.path) as db:
