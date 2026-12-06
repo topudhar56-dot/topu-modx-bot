@@ -24,13 +24,13 @@ class Config:
     )
     # Force Join-এর ডিফল্ট চ্যানেল (প্রথমবার DB খালি থাকলে seed হবে)
     default_channel_id: int = int(os.getenv("DEFAULT_CHANNEL_ID", "-1003484074696") or -1003484074696)
-    default_channel_title: str = os.getenv("DEFAULT_CHANNEL_TITLE", "Main Channel")
+    default_channel_title: str = os.getenv("DEFAULT_CHANNEL_TITLE", "TOPU X MOD")
     default_channel_link: str = os.getenv(
         "DEFAULT_CHANNEL_LINK", "https://t.me/+yhaM9PDQgPliZWE1"
     )
     # Force Join-এর ২য় (ব্যাকআপ) চ্যানেল — ডিফল্ট চ্যানেলের মতোই seed হবে
     backup_channel_id: int = int(os.getenv("BACKUP_CHANNEL_ID", "-1005688501961") or -1005688501961)
-    backup_channel_title: str = os.getenv("BACKUP_CHANNEL_TITLE", "#1™ BACKUP CHANNEL")
+    backup_channel_title: str = os.getenv("BACKUP_CHANNEL_TITLE", "TOPU X BD BACKUP")
     backup_channel_link: str = os.getenv(
         "BACKUP_CHANNEL_LINK", "https://t.me/TOPU_MODXXX"
     )
