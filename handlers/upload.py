@@ -127,13 +127,21 @@ async def upload_caption(message: Message, state: FSMContext):
         mark = "♻️ আগেই ছিল" if existed else "✅ নতুন"
         lines.append(f"{mark} — {entry['name']} ({entry['type']})\n🔗 {link}")
     await state.clear()
-    # ২টির বেশি ফাইল হলে এক লিংকে বানানোর বাটন দেখাও
-    kb = None
+    # ২টির বেশি ফাইল হলে এক লিংকে বানানোর বাটন দেখাও; আর সবসময়
+    # "⭐ #1 PANEL-এ যোগ করুন" বাটন — ফাইলগুলো লিংকের জন্য নিলে প্যানেলে
+    # আসবে না, এই বাটন চাপলেই শুধু প্রিমিয়াম প্যানেলে যোগ হবে।
+    rows = []
     if len(batch_ids) >= 2:
-        kb = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="📦 এই ফাইলগুলো এক লিংকে বানান",
-                                  callback_data="upload:bundle")],
-        ])
+        rows.append([InlineKeyboardButton(text="📦 এই ফাইলগুলো এক লিংকে বানান",
+                                          callback_data="upload:bundle")])
+    panel_cb = "upload:add_panel:" + ",".join(map(str, batch_ids))
+    if len(panel_cb.encode()) <= 60:
+        rows.append([InlineKeyboardButton(text="⭐ এই ফাইলগুলো #1 PANEL-এ যোগ করুন",
+                                          callback_data=panel_cb)])
+    else:  # অনেক ফাইল হলে আইডি বাটনে ধরবে না — ব্যাচ ডিকশনারি থেকে নেবে
+        rows.append([InlineKeyboardButton(text="⭐ এই ফাইলগুলো #1 PANEL-এ যোগ করুন",
+                                          callback_data="upload:add_panel")])
+    kb = InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
     sent = await message.answer("✅ আপলোড সম্পন্ন!\n\n" + "\n\n".join(lines), reply_markup=kb)
     if kb is not None:
         from admin.collections import LAST_UPLOAD_BATCH
@@ -141,6 +149,33 @@ async def upload_caption(message: Message, state: FSMContext):
         if len(LAST_UPLOAD_BATCH) > 20:  # পুরনো এন্ট্রি ছেঁটে ফেলি
             for k in list(LAST_UPLOAD_BATCH)[:len(LAST_UPLOAD_BATCH) - 20]:
                 LAST_UPLOAD_BATCH.pop(k, None)
+
+
+@router.callback_query(F.data.startswith("upload:add_panel"))
+async def add_panel_last_upload(call: CallbackQuery):
+    """আপলোড শেষের মেসেজের বাটন — এইমাত্র আপলোড করা ফাইলগুলো #1 PANEL-এ যোগ করুন।"""
+    if not CONFIG.is_admin(call.from_user.id, call.from_user.username):
+        await call.answer("⛔ আপনি অ্যাডমিন নন।", show_alert=True)
+        return
+    parts = call.data.split(":", 2)
+    if len(parts) == 3 and parts[2]:
+        ids = [int(x) for x in parts[2].split(",") if x.isdigit()]
+    else:
+        from admin.collections import LAST_UPLOAD_BATCH
+        ids = LAST_UPLOAD_BATCH.get((call.from_user.id, call.message.message_id), [])
+    if not ids:
+        await call.answer("⚠️ ফাইলের তালিকা পাওয়া যায়নি।", show_alert=True)
+        return
+    for fid in ids:
+        await DB.set_file_in_panel(fid, True)
+    # বাটনটি সরিয়ে দাও — আবার চাপলে ডুপ্লিকেট হবে না; এক লিংকের বাটন থাকলে থাকবে
+    kb = call.message.reply_markup
+    rows = [[b for b in row if not (b.callback_data or "").startswith("upload:add_panel")]
+            for row in (kb.inline_keyboard if kb else [])]
+    rows = [r for r in rows if r]
+    await call.message.edit_reply_markup(
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=rows) if rows else None)
+    await call.answer(f"⭐ {len(ids)}টি ফাইল #1 PANEL-এ যোগ করা হয়েছে।")
 
 
 @router.callback_query(F.data == "upload:cancel")

@@ -190,7 +190,7 @@ async def menu_handler(message: Message):
                 "🚫 বর্তমানে File Sharing বন্ধ রয়েছে।\nঅ্যাডমিন চালু করলে আপনি ফাইল সংগ্রহ করতে পারবেন।",
                 reply_markup=main_menu_kb(user))
             return
-        files = await DB.list_files()
+        files = await DB.list_panel_files()
         if not files:
             await message.answer("📁 Pᴀɴᴇʟ এখনো খালি। অ্যাডমিন শীঘ্রই ফাইল যোগ করবেন।",
                                  reply_markup=main_menu_kb(user))
