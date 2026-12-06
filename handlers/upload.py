@@ -1,7 +1,8 @@
 """Admin File Upload — একক / একাধিক ফাইল, Media Group, Caption।
 
 প্রবাহ: /admin → আপলোড → ফাইলগুলো পাঠান (ছবি/ভিডিও/অডিও/ভয়েস/PDF/ZIP/ডকুমেন্ট)
-→ ✅ শেষ করুন → সাধারণ Caption/Description দিন → প্রতিটি ফাইলের আলাদা লিংক।
+→ ✅ শেষ করুন → সাধারণ Caption/Description দিন → প্রতিটি ফাইলের আলাদা লিংক,
+আর ২টির বেশি ফাইল হলে "📦 এই ফাইলগুলো এক লিংকে বানান" বাটন — এক চাপেই সব ফাইলের একটাই লিংক।
 Media Group (অ্যালবাম): একই media_group_id-র ফাইলগুলো একসঙ্গে ধরা হয়।
 """
 import asyncio
@@ -113,6 +114,7 @@ async def upload_caption(message: Message, state: FSMContext):
     desc = "" if message.text.strip().lower() == "skip" else message.text.strip()
     bot_username = (await message.bot.me()).username
     lines = []
+    batch_ids = []
     for entry in files:
         fid, existed = await DB.add_file(
             file_id=entry["file_id"], file_unique_id=entry["file_unique_id"],
@@ -120,11 +122,25 @@ async def upload_caption(message: Message, state: FSMContext):
             caption=entry["caption"] or desc, description=desc,
             file_size=entry["size"], mime_type=entry["mime"],
             uploaded_by=message.from_user.id)
+        batch_ids.append(fid)
         link = refer_link(bot_username, "file", fid)
         mark = "♻️ আগেই ছিল" if existed else "✅ নতুন"
         lines.append(f"{mark} — {entry['name']} ({entry['type']})\n🔗 {link}")
     await state.clear()
-    await message.answer("✅ আপলোড সম্পন্ন!\n\n" + "\n\n".join(lines))
+    # ২টির বেশি ফাইল হলে এক লিংকে বানানোর বাটন দেখাও
+    kb = None
+    if len(batch_ids) >= 2:
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📦 এই ফাইলগুলো এক লিংকে বানান",
+                                  callback_data="upload:bundle")],
+        ])
+    sent = await message.answer("✅ আপলোড সম্পন্ন!\n\n" + "\n\n".join(lines), reply_markup=kb)
+    if kb is not None:
+        from admin.collections import LAST_UPLOAD_BATCH
+        LAST_UPLOAD_BATCH[(message.from_user.id, sent.message_id)] = batch_ids
+        if len(LAST_UPLOAD_BATCH) > 20:  # পুরনো এন্ট্রি ছেঁটে ফেলি
+            for k in list(LAST_UPLOAD_BATCH)[:len(LAST_UPLOAD_BATCH) - 20]:
+                LAST_UPLOAD_BATCH.pop(k, None)
 
 
 @router.callback_query(F.data == "upload:cancel")
