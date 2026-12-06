@@ -123,7 +123,10 @@ async def cmd_start(message: Message):
             if missing:
                 await _show_force_join(message, missing)
                 return
-    await message.answer("🏠 Main Menu:", reply_markup=main_menu_kb(user))
+    await message.answer(
+        "<b>আপনার Join Status Verified!\n\n"
+        "এখন আপনার পছন্দমতো অপশন বেছে নিন ✅</b>",
+        reply_markup=main_menu_kb(user), parse_mode="HTML")
 
 
 @router.callback_query(F.data == "verify_join")
@@ -171,7 +174,10 @@ async def cmd_menu(message: Message):
     if missing:
         await _show_force_join(message, missing)
         return
-    await message.answer("🏠 Main Menu:", reply_markup=main_menu_kb(message.from_user))
+    await message.answer(
+        "<b>আপনার Join Status Verified!\n\n"
+        "এখন আপনার পছন্দমতো অপশন বেছে নিন ✅</b>",
+        reply_markup=main_menu_kb(message.from_user), parse_mode="HTML")
 
 
 @router.message(F.text, StateFilter(None))
