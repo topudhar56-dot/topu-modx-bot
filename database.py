@@ -212,12 +212,30 @@ class Database:
     async def add_file(self, *, file_id: str, file_unique_id: str, file_type: str,
                        file_name: str = "", caption: str = "", description: str = "",
                        file_size: int = 0, mime_type: str = "", uploaded_by: int):
-        """ডুপ্লিকেট file_unique_id থাকলে আগের ফাইলটিই ফেরত দেয় (পুনরায় আপলোড রোধ)।"""
+        """ডুপ্লিকেট file_unique_id থাকলে আগের ফাইলটিই ফেরত দেয় (পুনরায় আপলোড রোধ)।
+
+        তবে আগের ফাইলটি ডিলিট করা (is_active=0) থাকলে আবার চালু করে দেয়।
+        আগে এখানেই বাগ ছিল: ডিলিট করা ফাইল আবার আপলোড করলে "♻️ আগেই ছিল"
+        বলে পুরনো (ডিলিট করা) লিংকই ফেরত যেত, আর সেই লিংকে ক্লিক করলে
+        get_file() (is_active=1 ছাঁকনি) ফাইলটি খুঁজে পেত না — "মুছে ফেলা হয়েছে" দেখাত।
+        """
         async with aiosqlite.connect(self.path) as db:
-            cur = await db.execute("SELECT id FROM files WHERE file_unique_id=?", (file_unique_id,))
+            cur = await db.execute(
+                "SELECT id, is_active FROM files WHERE file_unique_id=?", (file_unique_id,))
             row = await cur.fetchone()
             if row:
-                return row[0], True
+                if row[1]:
+                    return row[0], True
+                # ডিলিট করা ফাইল আবার আপলোড — চালু করে নতুন তথ্য বসাও
+                await db.execute(
+                    "UPDATE files SET file_id=?, file_type=?, file_name=?, caption=?,"
+                    " description=?, file_size=?, mime_type=?, uploaded_by=?,"
+                    " created_at=?, is_active=1 WHERE id=?",
+                    (file_id, file_type, file_name, caption, description,
+                     file_size, mime_type, uploaded_by, int(time.time()), row[0]),
+                )
+                await db.commit()
+                return row[0], False
             cur = await db.execute(
                 "INSERT INTO files(file_id, file_unique_id, file_type, file_name, caption,"
                 " description, file_size, mime_type, uploaded_by, created_at)"
