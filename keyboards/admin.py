@@ -51,6 +51,7 @@ def files_menu_kb(settings: dict, status: dict | None = None) -> InlineKeyboardM
         [InlineKeyboardButton(text=f"{_dot(n_files > 0)} 🔗 ফাইলের লিংক তৈরি করুন", callback_data="adm:file_links")],
         [InlineKeyboardButton(text=f"{_dot(n_files > 0)} 📦 ২-৩টি ফাইল এক লিংকে বানান", callback_data="adm:make_collection")],
         [InlineKeyboardButton(text=f"{_dot(n_colls > 0)} 📦 Collection দেখুন / ডিলিট করুন", callback_data="adm:list_collections")],
+        [InlineKeyboardButton(text=f"{_dot(n_files > 0)} ⭐ প্রিমিয়াম প্যানেল ফাইল", callback_data="adm:panel_files")],
         [InlineKeyboardButton(text="🔙 Admin Panel", callback_data="adm:back")],
     ])
 
