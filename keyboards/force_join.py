@@ -28,8 +28,7 @@ def force_join_kb(channels: list) -> InlineKeyboardMarkup:
     for _id, chat_id, title, username, invite_link, _enabled in channels:
         url = _join_url(chat_id, username, invite_link)
         if url:
-            # #1 MODX গ্রুপ (-1005651587741) Force Join-এ "backup channel" নামে দেখাবে
-            label = "backup channel" if chat_id == -1005651587741 else (title or "Channel")
-            rows.append([InlineKeyboardButton(text=f"🔐 Join {label}", url=url)])
+            # বাটনে শুধু চ্যানেলের নাম দেখাবে — কোনো ইমোজি বা "Join" লেখা নয়
+            rows.append([InlineKeyboardButton(text=title or "Channel", url=url)])
     rows.append([InlineKeyboardButton(text="✅ Verify Join / যাচাই করুন", callback_data="verify_join")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
