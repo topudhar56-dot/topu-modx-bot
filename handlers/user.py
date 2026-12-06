@@ -2,6 +2,7 @@
 import html
 import time
 from aiogram import Router, F
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.filters import CommandStart, Command, StateFilter
 from config import CONFIG
@@ -129,9 +130,13 @@ async def verify_join(call: CallbackQuery):
     missing = await not_joined_channels(call.bot, user.id)
     if missing:
         await call.answer("❌ এখনো সব চ্যানেলে জয়েন হয়নি!", show_alert=True)
-        await call.message.edit_text(
-            "🔐 এখনো কিছু চ্যানেলে জয়েন বাকি আছে। জয়েন করে আবার Verify করুন।",
-            reply_markup=await _all_force_join_kb())
+        try:
+            await call.message.edit_text(
+                "🔐 এখনো কিছু চ্যানেলে জয়েন বাকি আছে। জয়েন করে আবার Verify করুন।",
+                reply_markup=await _all_force_join_kb())
+        except TelegramBadRequest:
+            # মেসেজে আগেই একই লেখা আছে (দুবার Verify চাপলে) — সমস্যা নেই
+            pass
         return
     await call.answer("✅ জয়েন সম্পন্ন!")
     # জয়েনের আগে কোনো deep link থাকলে এখন সেটি পাঠাও
