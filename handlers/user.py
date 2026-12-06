@@ -113,13 +113,16 @@ async def cmd_start(message: Message):
     if deep.startswith(("file_", "collection_")):
         await _handle_deep_link(message, deep)
         return
-    # /start-এ সবসময় Force Join দেখাও — ইউজার জয়েন করা থাকলেও। জয়েন
-    # করা থাকলে Verify চাপলেই মেনু খুলে যাবে (verify_join দেখো)।
+    # জয়েন করা থাকলে সরাসরি মেনু — শুধু কোনো চ্যানেলে জয়েন বাকি থাকলেই
+    # Force Join দেখাও। fresh=True: এইমাত্র জয়েন করে /start দিলেও যাতে
+    # পুরনো ক্যাশের জন্য আবার প্রম্পট না দেখায়।
     if await DB.get_setting("force_join", "1") == "1":
         channels = await DB.list_channels(only_enabled=True)
         if channels:
-            await _show_force_join(message, [])
-            return
+            missing = await not_joined_channels(message.bot, user.id, fresh=True)
+            if missing:
+                await _show_force_join(message, missing)
+                return
     await message.answer("🏠 Main Menu:", reply_markup=main_menu_kb(user))
 
 
@@ -127,13 +130,18 @@ async def cmd_start(message: Message):
 async def verify_join(call: CallbackQuery):
     user = call.from_user
     await DB.upsert_user(user.id, user.username, user.first_name)
-    missing = await not_joined_channels(call.bot, user.id)
+    # fresh=True: ইউজার এইমাত্র জয়েন করে Verify চাপতে পারে — ক্যাশের
+    # পুরনো ফলে তখন ভুল করে "জয়েন হয়নি" দেখাতো।
+    missing = await not_joined_channels(call.bot, user.id, fresh=True)
     if missing:
         await call.answer("❌ এখনো সব চ্যানেলে জয়েন হয়নি!", show_alert=True)
         try:
+            # শুধু যে চ্যানেলে জয়েন বাকি, সেটাই + নিচে Verify বাটন আবার দেখাও
+            names = ", ".join(ch[2] for ch in missing)
             await call.message.edit_text(
-                "🔐 এখনো কিছু চ্যানেলে জয়েন বাকি আছে। জয়েন করে আবার Verify করুন।",
-                reply_markup=await _all_force_join_kb())
+                f"⚠️ আপনি এখনো {names} চ্যানেলে জয়েন করেননি।\n"
+                "নিচের বাটনে জয়েন করে আবার Verify করুন।",
+                reply_markup=force_join_kb(missing))
         except TelegramBadRequest:
             # মেসেজে আগেই একই লেখা আছে (দুবার Verify চাপলে) — সমস্যা নেই
             pass
@@ -159,7 +167,7 @@ async def verify_join(call: CallbackQuery):
 
 @router.message(Command("menu"))
 async def cmd_menu(message: Message):
-    missing = await not_joined_channels(message.bot, message.from_user.id)
+    missing = await not_joined_channels(message.bot, message.from_user.id, fresh=True)
     if missing:
         await _show_force_join(message, missing)
         return
