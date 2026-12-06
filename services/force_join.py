@@ -56,14 +56,19 @@ async def _check_one(bot: Bot, ch, user_id: int):
     return ch, member.status in ("left", "kicked"), True
 
 
-async def not_joined_channels(bot: Bot, user_id: int) -> list:
-    """যেসব চালু Force Join চ্যানেলে ইউজার জয়েন করেনি, সেগুলোর লিস্ট।"""
+async def not_joined_channels(bot: Bot, user_id: int, fresh: bool = False) -> list:
+    """যেসব চালু Force Join চ্যানেলে ইউজার জয়েন করেনি, সেগুলোর লিস্ট।
+
+    fresh=True হলে ক্যাশ না দেখে Telegram-এ আবার যাচাই করে — /start আর
+    Verify-এর মতো জায়গায় দরকার, কারণ ইউজার এইমাত্র জয়েন করে এসেছে
+    হতে পারে (৬০ সেকেন্ডের পুরনো ক্যাশ তখন ভুল দেখাতো)।"""
     if await DB.get_setting("force_join", "1") != "1":
         return []
     now = time.monotonic()
-    hit = _member_cache.get(user_id)
-    if hit and hit[0] > now:
-        return list(hit[1])
+    if not fresh:
+        hit = _member_cache.get(user_id)
+        if hit and hit[0] > now:
+            return list(hit[1])
     channels = await DB.list_channels(only_enabled=True)
     if not channels:
         return []
