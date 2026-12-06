@@ -107,10 +107,13 @@ class Database:
                 await db.execute(
                     "INSERT OR IGNORE INTO settings(key, value) VALUES(?, ?)", (k, v)
                 )
-            # ডিফল্ট Force Join চ্যানেল + অ্যাডমিন seed (শুধু প্রথমবার)
+            # ডিফল্ট Force Join চ্যানেল + অ্যাডমিন seed — নাম/লিংক বদলালে
+            # পুরনো DB-তেও নতুন নাম বসবে (ON CONFLICT আপডেট)।
             await db.execute(
-                "INSERT OR IGNORE INTO force_join_channels(chat_id, title, invite_link, added_at)"
-                " VALUES(?, ?, ?, ?)",
+                "INSERT INTO force_join_channels(chat_id, title, invite_link, added_at)"
+                " VALUES(?, ?, ?, ?)"
+                " ON CONFLICT(chat_id) DO UPDATE SET title=excluded.title,"
+                " invite_link=excluded.invite_link",
                 (CONFIG.default_channel_id, CONFIG.default_channel_title,
                  CONFIG.default_channel_link, int(time.time())),
             )
@@ -119,8 +122,10 @@ class Database:
             # অ্যাডমিন প্যানেল থেকে হাতে বসাতে হবে না।
             if CONFIG.backup_channel_id:
                 await db.execute(
-                    "INSERT OR IGNORE INTO force_join_channels(chat_id, title, invite_link, added_at)"
-                    " VALUES(?, ?, ?, ?)",
+                    "INSERT INTO force_join_channels(chat_id, title, invite_link, added_at)"
+                    " VALUES(?, ?, ?, ?)"
+                    " ON CONFLICT(chat_id) DO UPDATE SET title=excluded.title,"
+                    " invite_link=excluded.invite_link",
                     (CONFIG.backup_channel_id, CONFIG.backup_channel_title,
                      CONFIG.backup_channel_link, int(time.time())),
                 )
