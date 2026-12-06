@@ -21,6 +21,10 @@ DONE_KB = InlineKeyboardMarkup(inline_keyboard=[
     [InlineKeyboardButton(text="❌ বাতিল করুন", callback_data="upload:cancel")],
 ])
 
+SKIP_KB = InlineKeyboardMarkup(inline_keyboard=[
+    [InlineKeyboardButton(text="⏭️ Skip করুন", callback_data="upload:skip_caption")],
+])
+
 
 class UploadStates(StatesGroup):
     waiting_files = State()
@@ -99,7 +103,7 @@ async def upload_done(call: CallbackQuery, state: FSMContext):
     # দুবার চাপলে Caption-এর মেসেজ দুবার আসতো। একবার চাপা হয়ে গেলে
     # (waiting_caption) পরের চাপ উপেক্ষা করো।
     if await state.get_state() == UploadStates.waiting_caption.state:
-        await call.answer("⏳ Caption-এর অপেক্ষায় আছি।")
+        await call.answer("⏳ Caption লিখুন অথবা ⏭️ Skip চাপুন।")
         return
     data = await state.get_data()
     files = data.get("files", [])
@@ -109,16 +113,21 @@ async def upload_done(call: CallbackQuery, state: FSMContext):
     await state.set_state(UploadStates.waiting_caption)
     await call.message.edit_text(
         f"📝 {len(files)}টি ফাইলের জন্য একটি সাধারণ Caption / Description লিখুন।\n"
-        "না চাইলে `skip` লিখুন।")
+        "না চাইলে নিচের ⏭️ Skip চাপুন অথবা `skip` লিখুন।",
+        reply_markup=SKIP_KB)
     await call.answer()
 
 
-@router.message(UploadStates.waiting_caption, F.text)
-async def upload_caption(message: Message, state: FSMContext):
+async def _finish_upload(bot, send, state: FSMContext, desc: str, user_id: int):
+    """Caption/Skip যেভাবেই শেষ হোক — ফাইলগুলো DB-তে তুলে লিংকসহ মেসেজ পাঠাও।
+
+    send: মেসেজ পাঠানোর ফাংশন (message.answer বা call.message.answer)।
+    """
     data = await state.get_data()
     files = data.get("files", [])
-    desc = "" if message.text.strip().lower() == "skip" else message.text.strip()
-    bot_username = (await message.bot.me()).username
+    if not files:
+        return
+    bot_username = (await bot.me()).username
     lines = []
     batch_ids = []
     for entry in files:
@@ -127,7 +136,7 @@ async def upload_caption(message: Message, state: FSMContext):
             file_type=entry["type"], file_name=entry["name"],
             caption=entry["caption"] or desc, description=desc,
             file_size=entry["size"], mime_type=entry["mime"],
-            uploaded_by=message.from_user.id)
+            uploaded_by=user_id)
         batch_ids.append(fid)
         link = refer_link(bot_username, "file", fid)
         mark = "♻️ আগেই ছিল" if existed else "✅ নতুন"
@@ -142,13 +151,33 @@ async def upload_caption(message: Message, state: FSMContext):
         rows.append([InlineKeyboardButton(text="📦 এই ফাইলগুলো এক লিংকে বানান",
                                           callback_data="upload:bundle")])
     kb = InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
-    sent = await message.answer("✅ আপলোড সম্পন্ন!\n\n" + "\n\n".join(lines), reply_markup=kb)
+    sent = await send("✅ আপলোড সম্পন্ন!\n\n" + "\n\n".join(lines), reply_markup=kb)
     if kb is not None:
         from admin.collections import LAST_UPLOAD_BATCH
-        LAST_UPLOAD_BATCH[(message.from_user.id, sent.message_id)] = batch_ids
+        LAST_UPLOAD_BATCH[(user_id, sent.message_id)] = batch_ids
         if len(LAST_UPLOAD_BATCH) > 20:  # পুরনো এন্ট্রি ছেঁটে ফেলি
             for k in list(LAST_UPLOAD_BATCH)[:len(LAST_UPLOAD_BATCH) - 20]:
                 LAST_UPLOAD_BATCH.pop(k, None)
+
+
+@router.message(UploadStates.waiting_caption, F.text)
+async def upload_caption(message: Message, state: FSMContext):
+    desc = "" if message.text.strip().lower() == "skip" else message.text.strip()
+    await _finish_upload(message.bot, message.answer, state, desc, message.from_user.id)
+
+
+@router.callback_query(F.data == "upload:skip_caption")
+async def upload_skip_caption(call: CallbackQuery, state: FSMContext):
+    """Caption-এর মেসেজের ⏭️ Skip বাটন — Caption ছাড়াই আপলোড শেষ করো।"""
+    if await state.get_state() != UploadStates.waiting_caption.state:
+        await call.answer("⚠️ কোনো আপলোড চলছে না।", show_alert=True)
+        return
+    await call.answer()
+    try:  # Skip বাটন সরিয়ে দাও — দুবার চাপলে ডুপ্লিকেট হবে না
+        await call.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+    await _finish_upload(call.bot, call.message.answer, state, "", call.from_user.id)
 
 
 @router.callback_query(F.data == "upload:cancel")
