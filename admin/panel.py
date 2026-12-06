@@ -1,4 +1,4 @@
-"""Admin Panel — ১৯টি অপশনের সবগুলোই কার্যকর।
+"""Admin Panel — ৪টি ফোল্ডার (Join / ফাইল / সেটিংস / পরিসংখ্যান)।
 
 শুধু CONFIG.is_admin() যাদের চেনে তারাই ব্যবহার করতে পারবে।
 চ্যানেলে কোনো মেসেজ/ফাইল/নোটিফিকেশন পাঠানো হয় না — সব কাজ Private Chat-এ।
@@ -12,7 +12,8 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import StatesGroup, State
 from config import CONFIG
 from database import DB
-from keyboards.admin import admin_panel_kb, back_kb, ad_time_kb
+from keyboards.admin import (admin_panel_kb, back_kb, ad_time_kb,
+                             join_menu_kb, files_menu_kb, settings_menu_kb, manage_menu_kb)
 from services.delivery import refer_link
 
 router = Router()
@@ -47,12 +48,46 @@ async def _panel(message_or_call, settings=None):
             f"File Sharing: {fs}\n"
             f"Auto Delete: {ad} ({settings.get('auto_delete_minutes', '30')} মিনিট)\n\n"
             "🟢 = চালু / প্রস্তুত  •  🔴 = বন্ধ / খালি\n\n"
-            "একটি অপশন বেছে নিন:")
+            "একটি ক্যাটাগরি বেছে নিন:")
     kb = admin_panel_kb(settings, status)
     if isinstance(message_or_call, CallbackQuery):
         await message_or_call.message.edit_text(text, reply_markup=kb)
     else:
         await message_or_call.answer(text, reply_markup=kb)
+
+
+async def _submenu(call: CallbackQuery, menu: str):
+    """ক্যাটাগরির সাব-মেনু (ফোল্ডার) দেখাও — ডটসহ নতুন স্ট্যাটাস।"""
+    settings = await DB.get_all_settings()
+    stats = await DB.stats()
+    status = {
+        "channels": stats.get("total_channels", 0),
+        "files": stats.get("total_files", 0),
+        "collections": stats.get("total_collections", 0),
+        "users": stats.get("total_users", 0),
+    }
+    titles = {
+        "join": "📢 Join অপশন\n\nForce Join চ্যানেল ও যাচাই সংক্রান্ত সব অপশন:",
+        "files": "📁 ফাইল অপশন\n\nফাইল আপলোড, লিংক ও Collection সংক্রান্ত সব অপশন:",
+        "settings": "⚙️ সেটিংস\n\nFile Sharing, Auto Delete ও অন্যান্য সেটিংস:",
+        "manage": "📊 পরিসংখ্যান ও ব্যবহারকারী\n\nপরিসংখ্যান, Broadcast, ব্যবহারকারী ও Backup:",
+    }
+    kbs = {
+        "join": join_menu_kb(settings, status),
+        "files": files_menu_kb(settings, status),
+        "settings": settings_menu_kb(settings),
+        "manage": manage_menu_kb(status),
+    }
+    await call.message.edit_text(titles[menu], reply_markup=kbs[menu])
+
+
+async def _back_to_menu(call: CallbackQuery, state: FSMContext):
+    """টগল/ডিলিটের পর আগের ফোল্ডারে ফেরত যাও, না থাকলে Top Panel।"""
+    menu = (await state.get_data()).get("panel_menu")
+    if menu in ("join", "files", "settings", "manage"):
+        await _submenu(call, menu)
+    else:
+        await _panel(call)
 
 
 @router.message(Command("admin"))
@@ -70,12 +105,12 @@ async def adm_back(call: CallbackQuery, state: FSMContext):
     await call.answer()
 
 
-async def _toggle(call: CallbackQuery, key: str, label: str):
+async def _toggle(call: CallbackQuery, state: FSMContext, key: str, label: str):
     cur = await DB.get_setting(key, "0")
     new = "0" if cur == "1" else "1"
     await DB.set_setting(key, new)
     await call.answer(f"{label}: {'ON' if new == '1' else 'OFF'}")
-    await _panel(call)
+    await _back_to_menu(call, state)
 
 
 @router.callback_query(
@@ -95,12 +130,19 @@ async def admin_callbacks(call: CallbackQuery, state: FSMContext):
     bot = call.bot
     bot_username = (await bot.me()).username
 
-    if action == "toggle_fj":
-        await _toggle(call, "force_join", "Force Join")
+    if action.startswith("cat:"):
+        menu = action[4:]
+        if menu in ("join", "files", "settings", "manage"):
+            await state.update_data(panel_menu=menu)
+            await _submenu(call, menu)
+        else:
+            await _panel(call)
+    elif action == "toggle_fj":
+        await _toggle(call, state, "force_join", "Force Join")
     elif action == "toggle_fs":
-        await _toggle(call, "file_sharing", "File Sharing")
+        await _toggle(call, state, "file_sharing", "File Sharing")
     elif action == "toggle_ad":
-        await _toggle(call, "auto_delete", "Auto Delete")
+        await _toggle(call, state, "auto_delete", "Auto Delete")
     elif action == "list_channels":
         chs = await DB.list_channels()
         if not chs:
@@ -173,7 +215,7 @@ async def admin_callbacks(call: CallbackQuery, state: FSMContext):
         mins = action.split(":")[1]
         await DB.set_setting("auto_delete_minutes", mins)
         await call.answer(f"Auto Delete সময়: {mins} মিনিট")
-        await _panel(call)
+        await _back_to_menu(call, state)
     elif action == "stats":
         s = await DB.stats()
         settings = await DB.get_all_settings()
@@ -238,40 +280,40 @@ async def admin_callbacks(call: CallbackQuery, state: FSMContext):
 
 
 @router.callback_query(F.data.startswith("adm:delch:"))
-async def del_channel_cb(call: CallbackQuery):
+async def del_channel_cb(call: CallbackQuery, state: FSMContext):
     if not _is_admin(call.from_user):
         return
     await DB.remove_channel(int(call.data.split(":")[2]))
     await call.answer("✅ চ্যানেল বাদ দেওয়া হয়েছে।")
-    await _panel(call)
+    await _back_to_menu(call, state)
 
 
 @router.callback_query(F.data.startswith("adm:delfile:"))
-async def del_file_cb(call: CallbackQuery):
+async def del_file_cb(call: CallbackQuery, state: FSMContext):
     if not _is_admin(call.from_user):
         return
     await DB.delete_file(int(call.data.split(":")[2]))
     await call.answer("✅ ফাইল ডিলিট করা হয়েছে।")
-    await _panel(call)
+    await _back_to_menu(call, state)
 
 
 @router.callback_query(F.data.startswith("adm:delcoll:"))
-async def del_coll_cb(call: CallbackQuery):
+async def del_coll_cb(call: CallbackQuery, state: FSMContext):
     if not _is_admin(call.from_user):
         return
     await DB.delete_collection(int(call.data.split(":")[2]))
     await call.answer("✅ Collection ডিলিট করা হয়েছে।")
-    await _panel(call)
+    await _back_to_menu(call, state)
 
 
 @router.callback_query(F.data.startswith("adm:ban:"))
-async def ban_cb(call: CallbackQuery):
+async def ban_cb(call: CallbackQuery, state: FSMContext):
     if not _is_admin(call.from_user):
         return
     _, _, uid, ban = call.data.split(":")
     await DB.set_banned(int(uid), ban == "1")
     await call.answer("✅ আপডেট হয়েছে।")
-    await _panel(call)
+    await _back_to_menu(call, state)
 
 
 # ---------- FSM: চ্যানেল যোগ ----------
