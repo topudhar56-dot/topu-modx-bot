@@ -32,7 +32,7 @@ def admin_panel_kb(settings: dict, status: dict | None = None) -> InlineKeyboard
          InlineKeyboardButton(text=f"{_dot(n_files > 0)} 📁 আপলোড করা ফাইল দেখুন", callback_data="adm:list_files")],
         [InlineKeyboardButton(text=f"{_dot(n_files > 0)} 🗑️ ফাইল ডিলিট করুন", callback_data="adm:del_file"),
          InlineKeyboardButton(text=f"{_dot(n_files > 0)} 🔗 ফাইলের লিংক তৈরি করুন", callback_data="adm:file_links")],
-        [InlineKeyboardButton(text=f"{_dot(n_files > 0)} 📦 Collection তৈরি করুন", callback_data="adm:make_collection"),
+        [InlineKeyboardButton(text=f"{_dot(n_files > 0)} 📦 ২-৩টি ফাইল এক লিংকে বানান", callback_data="adm:make_collection"),
          InlineKeyboardButton(text=f"{_dot(n_colls > 0)} 📦 Collection দেখুন / ডিলিট করুন", callback_data="adm:list_collections")],
         [InlineKeyboardButton(text=f"{_dot(fs_on)} 🔀 File Sharing চালু/বন্ধ (এখন: {fs})", callback_data="adm:toggle_fs"),
          InlineKeyboardButton(text=f"{_dot(ad_on)} ⏱️ Auto Delete সময়: {mins} মিনিট", callback_data="adm:ad_time")],
